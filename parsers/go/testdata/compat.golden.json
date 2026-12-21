@@ -1,0 +1,49 @@
+{
+  "functions": [
+    {
+      "file": "handler.go",
+      "name": "Handle",
+      "line": 3,
+      "body_ast": {
+        "body": [
+          {
+            "condition": "ok",
+            "else_branch": {
+              "body": [
+                {
+                  "kind": "return",
+                  "value": "\"missing\""
+                }
+              ],
+              "kind": "block"
+            },
+            "kind": "if",
+            "then_branch": {
+              "body": [
+                {
+                  "kind": "call",
+                  "target": "service"
+                }
+              ],
+              "kind": "block"
+            }
+          },
+          {
+            "kind": "return",
+            "value": "\"ready\""
+          }
+        ],
+        "kind": "block"
+      }
+    },
+    {
+      "file": "handler.go",
+      "name": "service",
+      "line": 12,
+      "body_ast": {
+        "body": [],
+        "kind": "block"
+      }
+    }
+  ]
+}
