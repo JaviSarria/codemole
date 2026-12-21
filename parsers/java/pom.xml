@@ -21,6 +21,12 @@
     </properties>
 
     <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.12.2</version>
+            <scope>test</scope>
+        </dependency>
         <!-- JavaParser core -->
         <dependency>
             <groupId>com.github.javaparser</groupId>
@@ -45,6 +51,11 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.3</version>
+            </plugin>
             <!-- Fat-jar so codemole can ship / call a single artifact -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

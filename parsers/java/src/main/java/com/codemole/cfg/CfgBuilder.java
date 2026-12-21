@@ -1,6 +1,7 @@
 package com.codemole.cfg;
 
 import com.github.javaparser.ast.NodeList;
+import com.github.javaparser.ast.Node;
 import com.github.javaparser.ast.expr.*;
 import com.github.javaparser.ast.stmt.*;
 
@@ -165,29 +166,35 @@ public class CfgBuilder {
 
     private String processExpression(Expression expr, String block) {
         if (expr instanceof MethodCallExpr call) {
-            addStatement(block, callStmt(call));
+            addExpressionCalls(call, block);
 
         } else if (expr instanceof AssignExpr assign) {
             addStatement(block, kindStmt("assign"));
-            // RHS may be a call
-            assign.getValue().ifMethodCallExpr(inner ->
-                    addStatement(block, callStmt(inner)));
+            addExpressionCalls(assign, block);
 
         } else if (expr instanceof VariableDeclarationExpr varDecl) {
             addStatement(block, kindStmt("assign"));
-            varDecl.getVariables().forEach(vd ->
-                    vd.getInitializer().ifPresent(init -> {
-                        if (init instanceof MethodCallExpr inner) {
-                            addStatement(block, callStmt(inner));
-                        }
-                    }));
+            addExpressionCalls(varDecl, block);
+        } else {
+            addExpressionCalls(expr, block);
         }
         return block;
+    }
+
+    /** Adds mapped calls after their receiver and argument expressions, in evaluation order. */
+    private void addExpressionCalls(Node node, String block) {
+        for (Node child : node.getChildNodes()) {
+            addExpressionCalls(child, block);
+        }
+        if (node instanceof MethodCallExpr call && callIdMap.containsKey(call)) {
+            addStatement(block, callStmt(call));
+        }
     }
 
     // ── Control-flow shapes ───────────────────────────────────────────────────
 
     private String processIf(IfStmt ifStmt, String condBlock, String exitId) {
+        addExpressionCalls(ifStmt.getCondition(), condBlock);
         Map<String, Object> s = new LinkedHashMap<>();
         s.put("kind",       "condition");
         s.put("expression", ifStmt.getCondition().toString());
@@ -216,6 +223,13 @@ public class CfgBuilder {
     private String processLoop(Statement body, String preBlock, String exitId) {
         String headerId  = newBlock();
         addEdge(preBlock, headerId, "normal");
+        if (body.getParentNode().isPresent()) {
+            Node parent = body.getParentNode().get();
+            if (parent instanceof WhileStmt loop) addExpressionCalls(loop.getCondition(), headerId);
+            else if (parent instanceof ForStmt loop) loop.getCompare().ifPresent(expr -> addExpressionCalls(expr, headerId));
+            else if (parent instanceof ForEachStmt loop) addExpressionCalls(loop.getIterable(), headerId);
+            else if (parent instanceof DoStmt loop) addExpressionCalls(loop.getCondition(), headerId);
+        }
         addStatement(headerId, kindStmt("loop"));
 
         String bodyId    = newBlock();
@@ -256,6 +270,7 @@ public class CfgBuilder {
     }
 
     private String processSwitch(SwitchStmt ss, String block, String exitId) {
+        addExpressionCalls(ss.getSelector(), block);
         Map<String, Object> s = new LinkedHashMap<>();
         s.put("kind",       "condition");
         s.put("expression", ss.getSelector().toString());
