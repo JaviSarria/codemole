@@ -9,17 +9,13 @@ import (
 )
 
 func TestNormalizerCompatibilityFixture(t *testing.T) {
-	root := "testdata/compat"
-	cmd := exec.Command("go", "run", "normalize.go", root)
+	fixtureDir := filepath.Join("testdata", "compat")
+	cmd := exec.Command("go", "run", "normalize.go", fixtureDir)
 	got, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("run Go normalizer: %v", err)
 	}
-	want, err := filepath.Abs("testdata/compat.golden.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantBytes, err := os.ReadFile(want)
+	wantBytes, err := os.ReadFile(filepath.Join("testdata", "compat.golden.json"))
 	if err != nil {
 		t.Fatalf("read compatibility baseline: %v", err)
 	}
