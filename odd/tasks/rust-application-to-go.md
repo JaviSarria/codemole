@@ -39,7 +39,7 @@ Rust cannot remain an application programming language for this project. The cur
 - Search/audit to ensure no Rust application implementation or Rust installation prerequisite remains; preserve language-specific parser implementation languages.
 
 ## Progress and verification evidence
-- Tracker preparation and TDD resolution only; no source code or build configuration changed. User selected strict TDD and confirmed `go test ./...` as the Go test runner.
+- RUST-GO-1 implementation and verification are complete. The user selected strict TDD and confirmed `go test ./...` as the Go test runner.
 - Discovery: Rust application files are under `src/main.rs`, `src/finder/`, `src/parser/`, `src/db/`, `src/diagram/`, `src/output/`, and `src/bin/desktop.rs`; Rust packaging/config is Cargo/Makefile/README.
 - Discovery: Java parser is separately rooted at `parsers/java`; Python normalizer is `parsers/python/normalize.py`; Go normalizer is `parsers/go/normalize.go`. Go normalizer is not currently connected to application call flow per prior mapper evidence.
 - Discovery: no `go.mod` or Go application tests were found; `src/lib.rs` contains one Rust regex test and Java parser has Java-specific JUnit tests. Test presence does not determine TDD policy.
@@ -49,7 +49,7 @@ Rust cannot remain an application programming language for this project. The cur
 - Engram mirror: full tracker content saved and read back for topic `odd/rust-application-to-go/tasks` (observation 938); confirmed the saved content includes the complete task list, scope, TDD status, verification plan, and next step.
 
 ## Next step
-Commit the RUST-GO-1 work unit, mirror this tracker content to Engram, then proceed to RUST-GO-2. Keep desktop framework selection gated on parent approval; repeat CLI/runtime parity once Cargo is available.
+Proceed to RUST-GO-2. Keep desktop framework selection gated on parent approval; repeat CLI/runtime parity once Cargo is available.
 
 
 ## RUST-GO-1 Baselines and contracts
@@ -65,3 +65,5 @@ Commit the RUST-GO-1 work unit, mirror this tracker content to Engram, then proc
 - Added `go.mod`, compatibility test/fixture and contract baselines. Strict TDD observed RED (missing golden baseline) -> GREEN (fixture added); `go build ./...` passed. No full Go app migration attempted.
 - `cargo run --quiet -- --help` was attempted and unavailable (`cargo` is not recognized), so Rust runtime behavior is source-observed only; this is not executable parity evidence.
 - The `go-testing` skill was read directly; skill registry was unavailable.
+
+- **RUST-GO-1 implementation commit:** `9a140a658506235fe7779317ad6212403dfedd99` (`feat(go): establish application migration baseline`); tracker follow-up commit records the complete outcome.
