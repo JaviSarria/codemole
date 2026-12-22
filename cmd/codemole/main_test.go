@@ -1,0 +1,69 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestRunResolvesEndpointAndReportsGraphAndOutputLocation(t *testing.T) {
+	root, out := t.TempDir(), filepath.Join(t.TempDir(), "results")
+	source := "package api\nfunc routes() { r.GET(\"/health\", h.GetHealth) }\nfunc (h *Handler) GetHealth() { load() }\nfunc load() {}\n"
+	if err := os.WriteFile(filepath.Join(root, "routes.go"), []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"--lang", "go", "--endpoint", "/health", "--path", root, "--output", out}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("run() = %d, stderr %q", code, stderr.String())
+	}
+	for _, want := range []string{"Found '/health'", "Call graph: 2 nodes, 1 edges", filepath.Join(out, "health")} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("stdout %q does not contain %q", stdout.String(), want)
+		}
+	}
+}
+
+func TestRunReturnsCLIStatusAndHelp(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if got := run([]string{"--lang", "ruby", "--endpoint", "/x"}, &stdout, &stderr); got != 2 {
+		t.Fatalf("invalid args status = %d", got)
+	}
+	if !strings.Contains(stderr.String(), "invalid --lang") {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if got := run([]string{"--help"}, &stdout, &stderr); got != 0 || !strings.Contains(stdout.String(), "Usage: codemole") {
+		t.Fatalf("help status/output = %d, %q", got, stdout.String())
+	}
+}
+
+func TestRunFunctionModeResolvesJavaAndPythonEntries(t *testing.T) {
+	cases := []struct {
+		lang, file, source string
+		args               []string
+		want               string
+	}{
+		{"java", "UserService.java", "package users;\nclass UserService {\n public void load() { persist(); }\n public void persist() {}\n}", []string{"--lang", "java", "--funcion", "load", "--clase", "UserService", "--paquete", "users"}, "users.UserService#load"},
+		{"python", "services.py", "class UserService:\n    def load(self):\n        persist()\n    def persist(self):\n        pass\n", []string{"--lang", "python", "--funcion", "load", "--clase", "UserService", "--modulo", "services"}, "services.UserService#load"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.lang, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.WriteFile(filepath.Join(root, tc.file), []byte(tc.source), 0600); err != nil {
+				t.Fatal(err)
+			}
+			args := append(tc.args, "--path", root, "--output", t.TempDir())
+			var stdout, stderr bytes.Buffer
+			if code := run(args, &stdout, &stderr); code != 0 {
+				t.Fatalf("run() = %d, stderr %q", code, stderr.String())
+			}
+			if !strings.Contains(stdout.String(), tc.want) || !strings.Contains(stdout.String(), "Call graph: 2 nodes, 1 edges") {
+				t.Fatalf("stdout = %q", stdout.String())
+			}
+		})
+	}
+}
