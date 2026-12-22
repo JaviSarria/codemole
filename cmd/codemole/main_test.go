@@ -48,6 +48,22 @@ func TestRunReturnsCLIStatusAndHelp(t *testing.T) {
 	}
 }
 
+func TestDesktopLauncherUsesSiblingWindowsExecutable(t *testing.T) {
+	dir := t.TempDir()
+	cli := filepath.Join(dir, "codemole.exe")
+	desktop := filepath.Join(dir, "codemole-desktop.exe")
+	if got, err := desktopPath(cli); err == nil || got != desktop {
+		t.Fatalf("desktopPath without sibling = (%q, %v), want missing %q", got, err, desktop)
+	}
+	if err := os.WriteFile(desktop, []byte("stub"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := desktopPath(cli)
+	if err != nil || got != desktop {
+		t.Fatalf("desktopPath = (%q, %v), want %q", got, err, desktop)
+	}
+}
+
 func TestRunFunctionModeResolvesJavaAndPythonEntries(t *testing.T) {
 	useMissingGraphviz(t)
 	cases := []struct {

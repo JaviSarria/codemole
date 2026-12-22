@@ -151,13 +151,21 @@ func launchDesktop() error {
 	if err != nil {
 		return err
 	}
+	desktop, err := desktopPath(exe)
+	if err != nil {
+		return err
+	}
+	return exec.Command(desktop).Start()
+}
+
+func desktopPath(exe string) (string, error) {
 	name := "codemole-desktop"
 	if filepath.Ext(exe) == ".exe" {
 		name += ".exe"
 	}
 	desktop := filepath.Join(filepath.Dir(exe), name)
 	if _, err := os.Stat(desktop); err != nil {
-		return fmt.Errorf("desktop executable not found at %q", desktop)
+		return desktop, fmt.Errorf("desktop executable not found at %q", desktop)
 	}
-	return exec.Command(desktop).Start()
+	return desktop, nil
 }
