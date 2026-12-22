@@ -18,6 +18,8 @@ import (
 	"github.com/JaviSarria/codemole/internal/parser"
 )
 
+var graphvizExecutable = "dot"
+
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
 func run(args []string, stdout, stderr io.Writer) int {
@@ -111,7 +113,7 @@ func executeConfig(cfg cli.Config, exe, cwd string, runtime parser.RuntimeConfig
 		return result, err
 	}
 	result.Graph = graph
-	artifacts, err := output.WriteDiagrams(output.Options{Language: cfg.Lang, Title: cfg.Label, SourceRoot: cfg.Path, OutputDir: cfg.OutputDir()}, graph)
+	artifacts, err := output.WriteDiagrams(output.Options{Language: cfg.Lang, Title: cfg.Label, SourceRoot: cfg.Path, OutputDir: cfg.OutputDir(), Graphviz: graphvizExecutable}, graph)
 	if err != nil {
 		return result, fmt.Errorf("write diagrams: %w", err)
 	}

@@ -13,6 +13,7 @@ import (
 )
 
 func TestApplicationDispatchesParsersAndRetainsTheirResults(t *testing.T) {
+	useMissingGraphviz(t)
 	cases := []struct {
 		name, lang, file, source string
 		args                     []string
@@ -74,6 +75,7 @@ func TestApplicationDispatchesParsersAndRetainsTheirResults(t *testing.T) {
 }
 
 func TestApplicationReportsParserProcessAndJSONFailures(t *testing.T) {
+	useMissingGraphviz(t)
 	for _, tc := range []struct {
 		name, response string
 		exit           int
@@ -97,6 +99,7 @@ func TestApplicationReportsParserProcessAndJSONFailures(t *testing.T) {
 }
 
 func TestCommandPathForwardsDiagnosticsWithoutPrintingParserJSON(t *testing.T) {
+	useMissingGraphviz(t)
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "services.py"), []byte("class Service:\n    def work(self):\n        pass\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -116,6 +119,7 @@ func TestCommandPathForwardsDiagnosticsWithoutPrintingParserJSON(t *testing.T) {
 }
 
 func TestApplicationLoadsConfiguredDatabaseSymbolsIntoTraversal(t *testing.T) {
+	useMissingGraphviz(t)
 	root, dbPath := t.TempDir(), filepath.Join(t.TempDir(), "nested", "symbols.db")
 	source := "package sample\nfunc Handle() { CustomSkip() }\nfunc CustomSkip() {}\n"
 	file := filepath.Join(root, "sample.go")
@@ -143,6 +147,7 @@ func TestApplicationLoadsConfiguredDatabaseSymbolsIntoTraversal(t *testing.T) {
 }
 
 func TestApplicationWithAvailableRealParsers(t *testing.T) {
+	useMissingGraphviz(t)
 	cwd, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)

@@ -9,6 +9,7 @@ import (
 )
 
 func TestRunResolvesEndpointAndReportsGraphAndOutputLocation(t *testing.T) {
+	useMissingGraphviz(t)
 	root, out := t.TempDir(), filepath.Join(t.TempDir(), "results")
 	source := "package api\nfunc routes() { r.GET(\"/health\", h.GetHealth) }\nfunc (h *Handler) GetHealth() { load() }\nfunc load() {}\n"
 	if err := os.WriteFile(filepath.Join(root, "routes.go"), []byte(source), 0600); err != nil {
@@ -48,6 +49,7 @@ func TestRunReturnsCLIStatusAndHelp(t *testing.T) {
 }
 
 func TestRunFunctionModeResolvesJavaAndPythonEntries(t *testing.T) {
+	useMissingGraphviz(t)
 	cases := []struct {
 		lang, file, source string
 		args               []string
@@ -72,4 +74,11 @@ func TestRunFunctionModeResolvesJavaAndPythonEntries(t *testing.T) {
 			}
 		})
 	}
+}
+
+func useMissingGraphviz(t *testing.T) {
+	t.Helper()
+	previous := graphvizExecutable
+	graphvizExecutable = filepath.Join(t.TempDir(), "missing-dot")
+	t.Cleanup(func() { graphvizExecutable = previous })
 }
