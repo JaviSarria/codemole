@@ -243,6 +243,9 @@ func DecodeJavaProgram(data []byte) (JavaProgram, error) {
 	if err := decodeOne(data, &p); err != nil {
 		return JavaProgram{}, fmt.Errorf("decode Java parser output: %w", err)
 	}
+	if p.Version != "1.0" {
+		return JavaProgram{}, fmt.Errorf("decode Java parser output: unsupported version %q", p.Version)
+	}
 	if p.Language != "java" {
 		return JavaProgram{}, fmt.Errorf("decode Java parser output: language must be java, got %q", p.Language)
 	}

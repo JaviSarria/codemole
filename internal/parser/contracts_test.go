@@ -31,6 +31,12 @@ func TestDecodeFunctionEnvelope(t *testing.T) {
 	}
 }
 
+func TestDecodeJavaProgramRejectsUnsupportedSchemaVersion(t *testing.T) {
+	if _, err := DecodeJavaProgram([]byte(`{"version":"2.0","language":"java"}`)); err == nil {
+		t.Fatal("expected unsupported Java parser schema version to be rejected")
+	}
+}
+
 func TestRunCapturesStreamsAndRejectsExitAndInvalidJSON(t *testing.T) {
 	ctx := context.Background()
 	for _, tc := range []struct {
