@@ -19,9 +19,15 @@ func TestRunResolvesEndpointAndReportsGraphAndOutputLocation(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("run() = %d, stderr %q", code, stderr.String())
 	}
-	for _, want := range []string{"Found '/health'", "Call graph: 2 nodes, 1 edges", filepath.Join(out, "health")} {
+	outputDir := filepath.Join(out, "health")
+	for _, want := range []string{"Found '/health'", "Call graph: 2 nodes, 1 edges", outputDir, "Diagrams written to: " + outputDir} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Errorf("stdout %q does not contain %q", stdout.String(), want)
+		}
+	}
+	for _, name := range []string{"sequence.puml", "sequence.svg", "sequenceViewer.html", "classflow.svg", "classflowViewer.html", "component.svg", "componentViewer.html", "dependency.svg", "dependencyViewer.html", "diagrams/classflow.dot", "diagrams/component.dot", "diagrams/dependency.dot", "diagrams/dependency_metrics.txt"} {
+		if _, err := os.Stat(filepath.Join(outputDir, name)); err != nil {
+			t.Errorf("expected CLI output %s: %v", name, err)
 		}
 	}
 }

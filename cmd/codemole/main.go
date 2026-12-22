@@ -58,7 +58,7 @@ func runWithParserConfig(args []string, stdout, stderr io.Writer, runtime parser
 	fmt.Fprintf(stdout, "Found '%s' → %s.%s (%s:%d)\n", cfg.Label, result.Entry.Class, result.Entry.Method, result.Entry.File, result.Entry.Line)
 	fmt.Fprintf(stdout, "Call graph: %d nodes, %d edges\n", len(result.Graph.Nodes), len(result.Graph.Edges))
 	fmt.Fprintf(stdout, "Output directory: %s\n", cfg.OutputDir())
-	fmt.Fprintf(stdout, "Diagrams written: %s\n", filepath.Join(cfg.OutputDir(), "sequence.svg"))
+	fmt.Fprintf(stdout, "Diagrams written to: %s\n", cfg.OutputDir())
 	return 0
 }
 

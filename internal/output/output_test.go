@@ -29,6 +29,9 @@ func TestWriteDiagramsCreatesExpectedArtifactsAndUsesNativeFallback(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !strings.HasPrefix(string(content), "@startuml\n") || !strings.HasSuffix(strings.TrimSpace(string(content)), "@enduml") {
+		t.Fatalf("sequence.puml is not PlantUML source: %s", content)
+	}
 	if !strings.Contains(string(content), "Controller") || !strings.Contains(string(content), "Service") || !strings.Contains(string(content), "load()") {
 		t.Fatalf("sequence omits graph call: %s", content)
 	}
@@ -39,10 +42,10 @@ func TestJavaSequenceUsesDecodedStructuredData(t *testing.T) {
 		Functions: []parser.JavaFunction{{ID: "f1", Name: "get", OwnerTypeID: stringPointer("t1")}},
 		Types:     []parser.JavaType{{ID: "t1", Name: "Controller"}},
 		Calls:     []parser.JavaCall{{ID: "c1", CallerID: "f1", CalleeID: "f2", CallType: "method", PossibleTargets: []string{"f2"}}},
-		CFGs:      []parser.JavaCFG{{FunctionID: "f1", EntryBlock: "b1", Blocks: []parser.JavaBlock{{ID: "b1", Statements: []parser.JavaStatement{{Kind: "branch", Expression: stringPointer("authorized")}}, Edges: []parser.JavaEdge{{To: "b2", Type: "true"}, {To: "b3", Type: "false"}}}}}},
+		CFGs:      []parser.JavaCFG{{FunctionID: "f1", EntryBlock: "b1", Blocks: []parser.JavaBlock{{ID: "b1", Statements: []parser.JavaStatement{{Kind: "condition", Expression: stringPointer("authorized")}}, Edges: []parser.JavaEdge{{To: "b2", Type: "true"}, {To: "b3", Type: "false"}}}}}},
 	}}}
 	dir := t.TempDir()
-	_, err := WriteDiagrams(Options{Language: "java", Title: "GET /items", SourceRoot: dir, OutputDir: dir}, graph)
+	_, err := WriteDiagrams(Options{Language: "java", Title: "GET /items", SourceRoot: dir, OutputDir: dir, Graphviz: filepath.Join(dir, "missing-dot")}, graph)
 	if err != nil {
 		t.Fatal(err)
 	}
