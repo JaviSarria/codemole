@@ -70,7 +70,10 @@ func firstExecutable(names ...string) string {
 func locateParserRoot(cwd, executable string) string {
 	for _, start := range []string{cwd, filepath.Dir(executable)} {
 		for dir := start; dir != ""; dir = filepath.Dir(dir) {
-			if exists(filepath.Join(dir, "parsers", "python", "normalize.py")) && exists(filepath.Join(dir, "parsers", "go", "normalize.go")) {
+			pythonParser := exists(filepath.Join(dir, "parsers", "python", "normalize.py"))
+			goParserSource := exists(filepath.Join(dir, "parsers", "go", "normalize.go"))
+			goParserBinary := exists(filepath.Join(dir, executableName("go-normalize")))
+			if pythonParser && (goParserSource || goParserBinary) {
 				return dir
 			}
 			parent := filepath.Dir(dir)

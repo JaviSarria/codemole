@@ -293,7 +293,7 @@ func computeDependencyMetrics(packages []dependencyPackage, edges []dependencyEd
 			m.cycleGroup[id] = i
 		}
 	}
-	// Kahn longest-path relaxation matches the Rust behavior for cyclic nodes.
+	// Kahn longest-path relaxation preserves the established cyclic-node behavior.
 	degree := make([]int, len(ids))
 	for i := range adj {
 		for _, j := range adj[i] {

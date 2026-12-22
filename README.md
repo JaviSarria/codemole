@@ -37,7 +37,7 @@ For Java projects that use interfaces (Spring `@Controller` + implementation cla
 | [Maven](https://maven.apache.org/) | Building the Java parser jar (one-time) | 3.6 |
 | [Graphviz](https://graphviz.org/) | Class/flow diagram SVG (optional) | any recent |
 
-Java 17+ is needed to analyze Java projects. Maven is needed only when building the Java parser JAR. Python is needed for Python normalization. Graphviz is optional; built-in Go renderers are used as fallback. The desktop client is Windows-only.
+Java 17+ is needed to analyze Java projects. Maven is needed only when building the Java parser JAR. Python is needed for Python normalization. The Go normalizer is bundled in release packages as `go-normalize.exe`, so Go is not a parser runtime prerequisite for packaged Go analysis. Graphviz is optional; built-in Go renderers are used as fallback. The desktop client is Windows-only.
 
 ---
 
@@ -53,7 +53,9 @@ New-Item -ItemType Directory -Force target/release | Out-Null
 go build -o target/release/codemole.exe ./cmd/codemole
 ```
 
-For a Windows release pair, use `make package` (requires GNU Make), or run:
+For a Windows release package, use `make package` (requires GNU Make). It includes the CLI, Windows desktop and manifest, Python normalizer source, Go normalizer source and `go-normalize.exe`; if the Java parser JAR has already been built, it is included too. Build it first with `make java-parser` to include it. Java analysis requires Java 17+ and that JAR; Python analysis requires Python 3. Go analysis runs the bundled normalizer without a Go installation. The package preserves the `parsers/python/` and `parsers/go/` layout for source fallback. No parser implementation is changed by packaging.
+
+For a Windows executable-only build without parser payloads, use:
 
 ```powershell
 $env:GOPROXY = 'off'; $env:GOOS = 'windows'; $env:GOARCH = 'amd64'; $env:CGO_ENABLED = '0'

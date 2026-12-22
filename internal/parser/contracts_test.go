@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -101,6 +102,33 @@ func TestCommandForBuildsLanguageOwnedInvocations(t *testing.T) {
 				t.Fatalf("CommandFor() = %#v, want path %q args %#v", got, tc.wantPath, tc.wantArgs)
 			}
 		})
+	}
+}
+
+func TestDefaultRuntimeConfigFindsPackagedParserPayload(t *testing.T) {
+	packageRoot := t.TempDir()
+	parserDir := filepath.Join(packageRoot, "parsers")
+	if err := os.MkdirAll(filepath.Join(parserDir, "python"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(parserDir, "python", "normalize.py"), []byte("# packaged parser"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	executable := filepath.Join(packageRoot, executableName("codemole"))
+	if err := os.WriteFile(executable, []byte(""), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	goNormalizer := filepath.Join(packageRoot, executableName("go-normalize"))
+	if err := os.WriteFile(goNormalizer, []byte(""), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := DefaultRuntimeConfig(executable, t.TempDir(), "")
+	if cfg.PythonScript != filepath.Join(parserDir, "python", "normalize.py") {
+		t.Fatalf("Python script path = %q, want packaged path", cfg.PythonScript)
+	}
+	if cfg.GoNormalizer != goNormalizer {
+		t.Fatalf("Go normalizer = %q, want packaged binary %q", cfg.GoNormalizer, goNormalizer)
 	}
 }
 

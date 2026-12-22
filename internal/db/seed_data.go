@@ -1,6 +1,6 @@
 package db
 
-// defaultSeed preserves the Rust seed call order and category assignment.
+// defaultSeed preserves the established seed call order and category assignment.
 var defaultSeed = []seedGroup{
 	{language: "java", category: "keywords", symbols: []string{
 		"if", "else", "for", "while", "do", "switch",
