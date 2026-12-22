@@ -6,16 +6,17 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"reflect"
 	"strings"
 	"testing"
 )
 
 func TestDecodeJavaProgramPreservesStructuredOutput(t *testing.T) {
-	got, err := DecodeJavaProgram([]byte(`{"version":"1.0","language":"java","types":[{"id":"t1","name":"Worker"}],"functions":[{"id":"f1","name":"run","owner_type_id":"t1","body_ast":{"kind":"block","body":[]}}],"calls":[{"id":"c1","caller_id":"f1","callee_id":"f2","line":8}],"cfgs":[{"function_id":"f1","entry_block":"b1","exit_block":"b2","blocks":[{"id":"b1","statements":[{"kind":"call","call_id":"c1"}],"edges":[{"to":"b2","type":"normal"}]}]}]}`))
+	got, err := DecodeJavaProgram([]byte(`{"version":"1.0","language":"java","types":[{"id":"t1","name":"Worker","module_id":"m1","kind":"class","implements":[],"annotations":["Service"]}],"functions":[{"id":"f1","name":"run","module_id":"m1","owner_type_id":"t1","params":["String"],"return_type":"void","visibility":"public","is_entrypoint":true,"route":"/run","annotations":["GetMapping"],"location":{"file":"Worker.java","line":4},"body_ast":{"kind":"block","body":[]}}],"calls":[{"id":"c1","caller_id":"f1","callee_id":"f2","call_type":"Direct","line":8,"possible_targets":["f2"]}],"cfgs":[{"function_id":"f1","entry_block":"b1","exit_block":"b2","blocks":[{"id":"b1","statements":[{"kind":"call","call_id":"c1"}],"edges":[{"to":"b2","type":"normal"}]}]}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Version != "1.0" || got.Language != "java" || len(got.Functions) != 1 || got.Functions[0].Name != "run" || len(got.Calls) != 1 || len(got.CFGs) != 1 || len(got.CFGs[0].Blocks[0].Statements) != 1 {
+	if got.Version != "1.0" || got.Language != "java" || len(got.Functions) != 1 || got.Functions[0].Name != "run" || got.Functions[0].Params[0] != "String" || got.Functions[0].Location.Line != 4 || len(got.Calls) != 1 || got.Calls[0].PossibleTargets[0] != "f2" || len(got.CFGs) != 1 || len(got.CFGs[0].Blocks[0].Statements) != 1 {
 		t.Fatalf("structured Java output was not preserved: %+v", got)
 	}
 }
@@ -68,6 +69,32 @@ func TestRunReportsMissingExecutable(t *testing.T) {
 	_, err := Run(context.Background(), Command{Path: "missing-parser-executable-codemole"})
 	if err == nil || !errors.Is(err, exec.ErrNotFound) {
 		t.Fatalf("expected executable lookup error, got %v", err)
+	}
+}
+
+func TestCommandForBuildsLanguageOwnedInvocations(t *testing.T) {
+	cases := []struct {
+		name     string
+		config   RuntimeConfig
+		lang     string
+		wantPath string
+		wantArgs []string
+	}{
+		{"Java JAR", RuntimeConfig{JavaExecutable: "java", JavaJar: "parser.jar"}, "java", "java", []string{"-jar", "parser.jar", "source"}},
+		{"Python normalizer", RuntimeConfig{PythonExecutable: "python3", PythonScript: "normalize.py"}, "python", "python3", []string{"normalize.py", "source"}},
+		{"built Go normalizer", RuntimeConfig{GoNormalizer: "go-normalize"}, "go", "go-normalize", []string{"source"}},
+		{"Go source fallback", RuntimeConfig{GoExecutable: "go", GoSource: "normalize.go"}, "go", "go", []string{"run", "normalize.go", "source"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := tc.config.CommandFor(tc.lang, "source")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Path != tc.wantPath || !reflect.DeepEqual(got.Args, tc.wantArgs) {
+				t.Fatalf("CommandFor() = %#v, want path %q args %#v", got, tc.wantPath, tc.wantArgs)
+			}
+		})
 	}
 }
 

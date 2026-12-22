@@ -15,7 +15,7 @@ func TestRunResolvesEndpointAndReportsGraphAndOutputLocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
-	code := run([]string{"--lang", "go", "--endpoint", "/health", "--path", root, "--output", out}, &stdout, &stderr)
+	code := runWithParserConfig([]string{"--lang", "go", "--endpoint", "/health", "--path", root, "--output", out}, &stdout, &stderr, fakeParserRuntime("go", `{"functions":[{"file":"routes.go","name":"GetHealth","line":3,"body_ast":{"kind":"block","body":[]}}]}`, ""))
 	if code != 0 {
 		t.Fatalf("run() = %d, stderr %q", code, stderr.String())
 	}
@@ -58,7 +58,7 @@ func TestRunFunctionModeResolvesJavaAndPythonEntries(t *testing.T) {
 			}
 			args := append(tc.args, "--path", root, "--output", t.TempDir())
 			var stdout, stderr bytes.Buffer
-			if code := run(args, &stdout, &stderr); code != 0 {
+			if code := runWithParserConfig(args, &stdout, &stderr, fakeParserForEntry(tc.lang, "load")); code != 0 {
 				t.Fatalf("run() = %d, stderr %q", code, stderr.String())
 			}
 			if !strings.Contains(stdout.String(), tc.want) || !strings.Contains(stdout.String(), "Call graph: 2 nodes, 1 edges") {

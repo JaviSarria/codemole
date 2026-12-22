@@ -7,7 +7,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 )
 
 type Command struct {
@@ -17,6 +20,142 @@ type Command struct {
 }
 
 type Output struct{ Stdout, Stderr []byte }
+
+// RuntimeConfig keeps language-specific process choices explicit. Overrides are
+// intended for deterministic integration tests and embedding applications.
+type RuntimeConfig struct {
+	JavaExecutable, JavaJar              string
+	PythonExecutable, PythonScript       string
+	GoNormalizer, GoExecutable, GoSource string
+	Overrides                            map[string]Command
+}
+
+type Result struct {
+	Language  string
+	Java      *JavaProgram
+	Functions *FunctionEnvelope
+}
+
+func DefaultRuntimeConfig(executable, cwd, javaJar string) RuntimeConfig {
+	root := locateParserRoot(cwd, executable)
+	cfg := RuntimeConfig{JavaExecutable: "java", JavaJar: javaJar}
+	cfg.PythonExecutable = firstExecutable("python3", "python")
+	cfg.PythonScript = filepath.Join(root, "parsers", "python", "normalize.py")
+	cfg.GoSource = filepath.Join(root, "parsers", "go", "normalize.go")
+	for _, candidate := range []string{
+		filepath.Join(filepath.Dir(executable), executableName("go-normalize")),
+		filepath.Join(root, "target", "release", executableName("go-normalize")),
+		filepath.Join(root, "target", "debug", executableName("go-normalize")),
+	} {
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			cfg.GoNormalizer = candidate
+			break
+		}
+	}
+	if cfg.GoNormalizer == "" {
+		cfg.GoExecutable = "go"
+	}
+	return cfg
+}
+
+func firstExecutable(names ...string) string {
+	for _, name := range names {
+		if path, err := exec.LookPath(name); err == nil {
+			return path
+		}
+	}
+	return names[0]
+}
+
+func locateParserRoot(cwd, executable string) string {
+	for _, start := range []string{cwd, filepath.Dir(executable)} {
+		for dir := start; dir != ""; dir = filepath.Dir(dir) {
+			if exists(filepath.Join(dir, "parsers", "python", "normalize.py")) && exists(filepath.Join(dir, "parsers", "go", "normalize.go")) {
+				return dir
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+		}
+	}
+	return cwd
+}
+
+func exists(path string) bool { _, err := os.Stat(path); return err == nil }
+func executableName(name string) string {
+	if runtime.GOOS == "windows" {
+		return name + ".exe"
+	}
+	return name
+}
+
+func (c RuntimeConfig) CommandFor(lang, sourceRoot string) (Command, error) {
+	if override, ok := c.Overrides[lang]; ok {
+		return override, nil
+	}
+	switch lang {
+	case "java":
+		if c.JavaJar == "" {
+			return Command{}, fmt.Errorf("Java parser JAR path is empty")
+		}
+		java := c.JavaExecutable
+		if java == "" {
+			java = "java"
+		}
+		return Command{Path: java, Args: []string{"-jar", c.JavaJar, sourceRoot}}, nil
+	case "python":
+		if c.PythonScript == "" {
+			return Command{}, fmt.Errorf("Python normalizer script was not found")
+		}
+		python := c.PythonExecutable
+		if python == "" {
+			python = firstExecutable("python3", "python")
+		}
+		return Command{Path: python, Args: []string{c.PythonScript, sourceRoot}}, nil
+	case "go":
+		if c.GoNormalizer != "" {
+			return Command{Path: c.GoNormalizer, Args: []string{sourceRoot}}, nil
+		}
+		if c.GoSource == "" {
+			return Command{}, fmt.Errorf("Go normalizer source was not found")
+		}
+		goExec := c.GoExecutable
+		if goExec == "" {
+			goExec = "go"
+		}
+		return Command{Path: goExec, Args: []string{"run", c.GoSource, sourceRoot}}, nil
+	default:
+		return Command{}, fmt.Errorf("unsupported parser language %q", lang)
+	}
+}
+
+func Dispatch(ctx context.Context, lang, sourceRoot string, cfg RuntimeConfig) (Result, Output, error) {
+	command, err := cfg.CommandFor(lang, sourceRoot)
+	if err != nil {
+		return Result{}, Output{}, err
+	}
+	out, err := Run(ctx, command)
+	if err != nil {
+		return Result{}, out, err
+	}
+	switch lang {
+	case "java":
+		program, err := DecodeJavaProgram(out.Stdout)
+		if err != nil {
+			return Result{}, out, err
+		}
+		return Result{Language: lang, Java: &program}, out, nil
+	case "python", "go":
+		envelope, err := DecodeFunctionEnvelope(out.Stdout)
+		if err != nil {
+			return Result{}, out, err
+		}
+		return Result{Language: lang, Functions: &envelope}, out, nil
+	default:
+		return Result{}, out, fmt.Errorf("unsupported parser language %q", lang)
+	}
+}
 
 func Run(ctx context.Context, c Command) (Output, error) {
 	cmd := exec.CommandContext(ctx, c.Path, c.Args...)
@@ -44,24 +183,39 @@ type JavaProgram struct {
 	CFGs      []JavaCFG        `json:"cfgs"`
 }
 type JavaType struct {
-	ID         string   `json:"id"`
-	Name       string   `json:"name"`
-	Kind       string   `json:"kind"`
-	Implements []string `json:"implements"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	ModuleID    string   `json:"module_id"`
+	Kind        string   `json:"kind"`
+	Extends     *string  `json:"extends"`
+	Implements  []string `json:"implements"`
+	Annotations []string `json:"annotations"`
 }
 type JavaFunction struct {
-	ID          string          `json:"id"`
-	Name        string          `json:"name"`
-	OwnerTypeID *string         `json:"owner_type_id"`
-	ReturnType  *string         `json:"return_type"`
-	BodyAST     json.RawMessage `json:"body_ast"`
+	ID           string          `json:"id"`
+	Name         string          `json:"name"`
+	ModuleID     string          `json:"module_id"`
+	OwnerTypeID  *string         `json:"owner_type_id"`
+	Params       []string        `json:"params"`
+	ReturnType   *string         `json:"return_type"`
+	Visibility   string          `json:"visibility"`
+	IsEntrypoint bool            `json:"is_entrypoint"`
+	Route        *string         `json:"route"`
+	Annotations  []string        `json:"annotations"`
+	Location     *JavaLocation   `json:"location"`
+	BodyAST      json.RawMessage `json:"body_ast"`
+}
+type JavaLocation struct {
+	File string `json:"file"`
+	Line int    `json:"line"`
 }
 type JavaCall struct {
-	ID       string `json:"id"`
-	CallerID string `json:"caller_id"`
-	CalleeID string `json:"callee_id"`
-	CallType string `json:"call_type"`
-	Line     *int   `json:"line"`
+	ID              string   `json:"id"`
+	CallerID        string   `json:"caller_id"`
+	CalleeID        string   `json:"callee_id"`
+	CallType        string   `json:"call_type"`
+	Line            *int     `json:"line"`
+	PossibleTargets []string `json:"possible_targets"`
 }
 type JavaCFG struct {
 	FunctionID string      `json:"function_id"`

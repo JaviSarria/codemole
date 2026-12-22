@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/JaviSarria/codemole/internal/finder"
+	"github.com/JaviSarria/codemole/internal/parser"
 )
 
 type Node struct {
@@ -16,9 +17,10 @@ type Node struct {
 }
 type Edge struct{ From, To, Label string }
 type Graph struct {
-	Entry string
-	Nodes []Node
-	Edges []Edge
+	Entry  string
+	Nodes  []Node
+	Edges  []Edge
+	Parser parser.Result
 }
 type function struct {
 	node Node
@@ -112,6 +114,53 @@ func Build(root, lang string, entry finder.EntryPoint) (Graph, error) {
 			}
 		}
 	}
+	return graph, nil
+}
+
+// BuildWithParser retains and validates the language-owned parse result on the
+// graph consumed by later Go application stages, while preserving the existing
+// graph traversal behavior for this migration point.
+func BuildWithParser(root, lang string, entry finder.EntryPoint, parsed parser.Result) (Graph, error) {
+	if parsed.Language != lang {
+		return Graph{}, fmt.Errorf("parser result language %q does not match analysis language %q", parsed.Language, lang)
+	}
+	switch lang {
+	case "java":
+		if parsed.Java == nil || parsed.Functions != nil {
+			return Graph{}, fmt.Errorf("Java analysis requires a Java parser result")
+		}
+		found := false
+		for _, function := range parsed.Java.Functions {
+			if function.Name == entry.Method {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return Graph{}, fmt.Errorf("Java parser output does not contain entry function %q", entry.Method)
+		}
+	case "python", "go":
+		if parsed.Functions == nil || parsed.Java != nil {
+			return Graph{}, fmt.Errorf("%s analysis requires a normalized function result", lang)
+		}
+		found := false
+		for _, function := range parsed.Functions.Functions {
+			if function.Name == entry.Method {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return Graph{}, fmt.Errorf("%s parser output does not contain entry function %q", lang, entry.Method)
+		}
+	default:
+		return Graph{}, fmt.Errorf("unsupported language %q", lang)
+	}
+	graph, err := Build(root, lang, entry)
+	if err != nil {
+		return Graph{}, err
+	}
+	graph.Parser = parsed
 	return graph, nil
 }
 
