@@ -14,6 +14,7 @@ import (
 	"github.com/JaviSarria/codemole/internal/cli"
 	"github.com/JaviSarria/codemole/internal/db"
 	"github.com/JaviSarria/codemole/internal/finder"
+	"github.com/JaviSarria/codemole/internal/output"
 	"github.com/JaviSarria/codemole/internal/parser"
 )
 
@@ -57,6 +58,7 @@ func runWithParserConfig(args []string, stdout, stderr io.Writer, runtime parser
 	fmt.Fprintf(stdout, "Found '%s' → %s.%s (%s:%d)\n", cfg.Label, result.Entry.Class, result.Entry.Method, result.Entry.File, result.Entry.Line)
 	fmt.Fprintf(stdout, "Call graph: %d nodes, %d edges\n", len(result.Graph.Nodes), len(result.Graph.Edges))
 	fmt.Fprintf(stdout, "Output directory: %s\n", cfg.OutputDir())
+	fmt.Fprintf(stdout, "Diagrams written: %s\n", filepath.Join(cfg.OutputDir(), "sequence.svg"))
 	return 0
 }
 
@@ -64,6 +66,7 @@ type ApplicationResult struct {
 	Entry        finder.EntryPoint
 	Graph        analysis.Graph
 	ParserOutput parser.Output
+	Artifacts    output.Result
 }
 
 func runApplication(args []string, runtime parser.RuntimeConfig) (ApplicationResult, error) {
@@ -108,6 +111,11 @@ func executeConfig(cfg cli.Config, exe, cwd string, runtime parser.RuntimeConfig
 		return result, err
 	}
 	result.Graph = graph
+	artifacts, err := output.WriteDiagrams(output.Options{Language: cfg.Lang, Title: cfg.Label, SourceRoot: cfg.Path, OutputDir: cfg.OutputDir()}, graph)
+	if err != nil {
+		return result, fmt.Errorf("write diagrams: %w", err)
+	}
+	result.Artifacts = artifacts
 	return result, nil
 }
 
