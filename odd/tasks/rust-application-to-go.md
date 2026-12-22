@@ -49,7 +49,7 @@ Rust cannot remain an application programming language for this project. The cur
 - Engram mirror: full tracker content saved and read back for topic `odd/rust-application-to-go/tasks` (observation 938); confirmed the saved content includes the complete task list, scope, TDD status, verification plan, and next step.
 
 ## Next step
-RUST-GO-4 is complete and checkpointed. Stop here and wait for explicit user approval before starting RUST-GO-5. Rust runtime parity is unavailable here; use source-derived contracts and Go-side tests rather than waiting for Cargo.
+RUST-GO-6 is complete and checkpointed. Wait for explicit user approval before starting RUST-GO-7. The Go desktop client is intentionally Windows-only; Rust runtime parity remains unavailable, so use source-derived contracts and Go-side tests rather than waiting for Cargo.
 
 
 ## RUST-GO-1 Baselines and contracts
