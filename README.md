@@ -64,7 +64,7 @@ Copy-Item codemole-desktop.exe.manifest target/release/codemole-desktop.exe.mani
 
 Keep both executables together: the CLI launches its sibling desktop client, and runtime data is resolved relative to the executable. The Common Controls 6 manifest sidecar is required adjacent to `codemole-desktop.exe` for the Windows UI. Launch the CLI with no arguments to open the desktop; explicit arguments stay in CLI mode. In a source checkout without a sibling CLI binary, the desktop fallback runs `go run ./cmd/codemole -- ...`.
 
-`make install` installs the CLI to Go's `GOBIN`; on Windows it also installs the desktop client and manifest sidecar. `scripts/install.ps1` / `scripts/install.sh` install the CLI from cached Go modules. `scripts/install-all.*` is the CLI install helper on other platforms and documents the Windows-only desktop package. These scripts do not download toolchains. Use `make java-parser` to build the separate Java parser when required.
+`make install` installs the CLI to Go's `GOBIN`; on Windows it also installs the desktop client and manifest sidecar. `scripts/install.ps1` / `scripts/install.sh` install the CLI from cached Go modules. On Windows, `scripts/install-all.ps1` also installs the desktop and manifest sidecar; `scripts/install-all.sh` installs the CLI only because the desktop is Windows-only. These scripts do not download toolchains. Use `make java-parser` to build the separate Java parser when required.
 
 ---
 
