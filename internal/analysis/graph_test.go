@@ -43,3 +43,19 @@ func TestBuildGraphTraversesCallsInLanguageFixtures(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildWithSkipSymbolsDoesNotTraverseSkippedCalls(t *testing.T) {
+	root := t.TempDir()
+	file := filepath.Join(root, "main.go")
+	source := "package main\nfunc Handle() { Helper() }\nfunc Helper() {}\n"
+	if err := os.WriteFile(file, []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
+	graph, err := BuildWithSkipSymbols(root, "go", finder.EntryPoint{File: "main.go", Class: "main", Method: "Handle", Line: 2}, map[string]struct{}{"Helper": {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(graph.Nodes) != 1 || len(graph.Edges) != 0 {
+		t.Fatalf("skipped symbol remained in traversal: %+v", graph)
+	}
+}

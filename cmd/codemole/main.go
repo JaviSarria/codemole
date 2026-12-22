@@ -12,6 +12,7 @@ import (
 
 	"github.com/JaviSarria/codemole/internal/analysis"
 	"github.com/JaviSarria/codemole/internal/cli"
+	"github.com/JaviSarria/codemole/internal/db"
 	"github.com/JaviSarria/codemole/internal/finder"
 	"github.com/JaviSarria/codemole/internal/parser"
 )
@@ -82,6 +83,15 @@ func runApplication(args []string, runtime parser.RuntimeConfig) (ApplicationRes
 }
 
 func executeConfig(cfg cli.Config, exe, cwd string, runtime parser.RuntimeConfig) (ApplicationResult, error) {
+	symbolDB, err := db.Init(cfg.DB)
+	if err != nil {
+		return ApplicationResult{}, fmt.Errorf("cannot open database %q: %w", cfg.DB, err)
+	}
+	defer symbolDB.Close()
+	skipSymbols, err := db.LoadSkipSymbols(symbolDB, cfg.Lang)
+	if err != nil {
+		return ApplicationResult{}, err
+	}
 	entry, err := cfg.ResolveEntry()
 	if err != nil {
 		return ApplicationResult{}, err
@@ -93,7 +103,7 @@ func executeConfig(cfg cli.Config, exe, cwd string, runtime parser.RuntimeConfig
 	if err != nil {
 		return result, err
 	}
-	graph, err := analysis.BuildWithParser(cfg.Path, cfg.Lang, entry, parsed)
+	graph, err := analysis.BuildWithParserAndSkipSymbols(cfg.Path, cfg.Lang, entry, parsed, skipSymbols)
 	if err != nil {
 		return result, err
 	}

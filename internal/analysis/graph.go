@@ -22,6 +22,13 @@ type Graph struct {
 	Edges  []Edge
 	Parser parser.Result
 }
+
+// BuildWithSkipSymbols constructs the call graph while excluding language
+// specific symbols loaded from the application database.
+func BuildWithSkipSymbols(root, lang string, entry finder.EntryPoint, skipSymbols map[string]struct{}) (Graph, error) {
+	return build(root, lang, entry, skipSymbols)
+}
+
 type function struct {
 	node Node
 	body []string
@@ -31,6 +38,10 @@ type function struct {
 // scanner is deliberately an orchestration boundary; language parsers remain
 // owned by their respective parser projects.
 func Build(root, lang string, entry finder.EntryPoint) (Graph, error) {
+	return build(root, lang, entry, nil)
+}
+
+func build(root, lang string, entry finder.EntryPoint, skipSymbols map[string]struct{}) (Graph, error) {
 	ext := map[string]string{"java": ".java", "python": ".py", "go": ".go"}[lang]
 	if ext == "" {
 		return Graph{}, fmt.Errorf("unsupported language %q", lang)
@@ -89,7 +100,8 @@ func Build(root, lang string, entry finder.EntryPoint) (Graph, error) {
 		for _, line := range cur.body {
 			for _, m := range callRE.FindAllStringSubmatch(line, -1) {
 				name, receiver := m[2], m[1]
-				if isKeyword(name) || name == cur.node.Method {
+				_, skipped := skipSymbols[name]
+				if isKeyword(name) || skipped || name == cur.node.Method {
 					continue
 				}
 				idx, ok := byName[name]
@@ -121,6 +133,10 @@ func Build(root, lang string, entry finder.EntryPoint) (Graph, error) {
 // graph consumed by later Go application stages, while preserving the existing
 // graph traversal behavior for this migration point.
 func BuildWithParser(root, lang string, entry finder.EntryPoint, parsed parser.Result) (Graph, error) {
+	return BuildWithParserAndSkipSymbols(root, lang, entry, parsed, nil)
+}
+
+func BuildWithParserAndSkipSymbols(root, lang string, entry finder.EntryPoint, parsed parser.Result, skipSymbols map[string]struct{}) (Graph, error) {
 	if parsed.Language != lang {
 		return Graph{}, fmt.Errorf("parser result language %q does not match analysis language %q", parsed.Language, lang)
 	}
@@ -156,7 +172,7 @@ func BuildWithParser(root, lang string, entry finder.EntryPoint, parsed parser.R
 	default:
 		return Graph{}, fmt.Errorf("unsupported language %q", lang)
 	}
-	graph, err := Build(root, lang, entry)
+	graph, err := build(root, lang, entry, skipSymbols)
 	if err != nil {
 		return Graph{}, err
 	}

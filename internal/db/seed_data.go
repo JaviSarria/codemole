@@ -1,0 +1,207 @@
+package db
+
+// defaultSeed preserves the Rust seed call order and category assignment.
+var defaultSeed = []seedGroup{
+	{language: "java", category: "keywords", symbols: []string{
+		"if", "else", "for", "while", "do", "switch",
+		"case", "try", "catch", "finally", "return", "throw",
+		"new", "assert", "synchronized", "instanceof", "super", "this",
+	}},
+	{language: "java", category: "stdlib_constructors", symbols: []string{
+		"StringBuilder", "StringBuffer", "String", "Integer", "Long", "Double",
+		"Float", "Boolean", "Character", "Byte", "Short", "BigDecimal",
+		"BigInteger", "Date", "LocalDate", "LocalDateTime", "LocalTime", "ZonedDateTime",
+		"OffsetDateTime", "Instant", "Duration", "Period", "Calendar", "GregorianCalendar",
+		"ArrayList", "LinkedList", "HashMap", "LinkedHashMap", "TreeMap", "HashSet",
+		"LinkedHashSet", "TreeSet", "ArrayDeque", "PriorityQueue", "Optional", "AtomicInteger",
+		"AtomicLong", "AtomicBoolean", "Thread", "Runnable", "Exception", "RuntimeException",
+		"IllegalArgumentException", "IllegalStateException", "NullPointerException", "UnsupportedOperationException", "IOException", "FileNotFoundException",
+		"ObjectMapper", "TypeReference", "ResponseEntity", "HttpStatus",
+	}},
+	{language: "java", category: "object_methods", symbols: []string{
+		"toString", "equals", "hashCode", "getClass", "notify", "notifyAll",
+		"wait", "clone", "finalize",
+	}},
+	{language: "java", category: "string_methods", symbols: []string{
+		"length", "charAt", "indexOf", "lastIndexOf", "substring", "split",
+		"trim", "strip", "stripLeading", "stripTrailing", "replace", "replaceAll",
+		"replaceFirst", "matches", "startsWith", "endsWith", "contains", "toUpperCase",
+		"toLowerCase", "toCharArray", "intern", "formatted", "isBlank", "isEmpty",
+		"compareTo", "compareToIgnoreCase", "concat", "format",
+	}},
+	{language: "java", category: "collection_methods", symbols: []string{
+		"get", "put", "add", "addAll", "remove", "removeAll",
+		"clear", "size", "contains", "containsKey", "containsValue", "keySet",
+		"values", "entrySet", "iterator", "listIterator", "subList", "toArray",
+		"sort", "stream", "parallelStream", "forEach", "removeIf", "computeIfAbsent",
+		"computeIfPresent", "getOrDefault", "putIfAbsent", "merge", "compute",
+	}},
+	{language: "java", category: "stream_functional", symbols: []string{
+		"collect", "map", "flatMap", "filter", "reduce", "findFirst",
+		"findAny", "anyMatch", "allMatch", "noneMatch", "count", "min",
+		"max", "sum", "average", "distinct", "sorted", "peek",
+		"limit", "skip", "toList", "ofNullable", "of", "empty",
+		"orElse", "orElseGet", "orElseThrow", "ifPresent", "ifPresentOrElse", "isPresent",
+	}},
+	{language: "java", category: "io_methods", symbols: []string{
+		"read", "write", "flush", "close", "readLine", "println",
+		"print", "printf", "readAllBytes", "readString", "writeString", "transferTo",
+		"next", "hasNext",
+	}},
+	{language: "java", category: "math_methods", symbols: []string{
+		"abs", "round", "ceil", "floor", "sqrt", "pow",
+		"log", "log10", "exp", "sin", "cos", "tan",
+		"random", "signum", "copySign",
+	}},
+	{language: "java", category: "number_parsing", symbols: []string{
+		"parseInt", "parseLong", "parseDouble", "parseFloat", "parseByte", "parseShort",
+		"valueOf", "intValue", "longValue", "doubleValue", "floatValue", "toBinaryString",
+		"toHexString", "toOctalString", "compareTo", "compare",
+	}},
+	{language: "java", category: "system_thread", symbols: []string{
+		"currentTimeMillis", "nanoTime", "arraycopy", "exit", "gc", "sleep",
+		"join", "start", "run", "interrupt", "isInterrupted", "yield",
+		"getName", "setName", "getId",
+	}},
+	{language: "java", category: "reflection", symbols: []string{
+		"newInstance", "getDeclaredMethod", "getDeclaredField", "invoke", "cast", "isInstance",
+		"isAssignableFrom",
+	}},
+	{language: "java", category: "builder_pattern", symbols: []string{
+		"append", "insert", "delete", "deleteCharAt", "reverse", "setCharAt",
+		"setLength", "capacity", "ensureCapacity", "build", "builder", "toBuilder",
+		"or",
+	}},
+	{language: "java", category: "datetime_methods", symbols: []string{
+		"now", "parse", "plus", "minus", "with", "getYear",
+		"getMonth", "getDayOfMonth", "getHour", "getMinute", "getSecond", "toLocalDate",
+		"toLocalTime", "toInstant", "atZone", "atOffset", "isBefore", "isAfter",
+		"isEqual", "between", "until", "from",
+	}},
+	{language: "java", category: "logging", symbols: []string{
+		"error", "warn", "info", "debug", "trace", "log",
+		"severe", "warning", "fine", "finer", "finest", "entering",
+		"exiting", "throwing",
+	}},
+	{language: "java", category: "framework_helpers", symbols: []string{
+		"getBody", "getStatusCode", "getHeaders", "ok", "status", "badRequest",
+		"notFound", "accepted", "noContent", "created", "found", "header",
+		"body", "getBean", "getApplicationContext", "save", "saveAll", "findById",
+		"findAll", "findAllById", "deleteById", "deleteAll", "existsById", "count",
+		"getMessage", "getCause", "getLocalizedMessage", "printStackTrace", "getStackTrace", "initCause",
+		"max", "min",
+	}},
+	{language: "java", category: "enum_methods", symbols: []string{
+		"values", "valueOf", "ordinal", "name", "getDeclaringClass", "compareTo",
+	}},
+	{language: "python", category: "keywords", symbols: []string{
+		"if", "else", "elif", "for", "while", "with",
+		"try", "except", "finally", "return", "yield", "raise",
+		"assert", "lambda", "pass", "break", "continue", "import",
+		"from", "as", "in", "not", "and", "or",
+		"is", "del", "global", "nonlocal", "class", "def",
+		"async", "await",
+	}},
+	{language: "python", category: "stdlib_constructors", symbols: []string{
+		"list", "dict", "set", "tuple", "str", "int",
+		"float", "bool", "type", "object", "Exception", "ValueError",
+		"TypeError", "KeyError", "IndexError", "AttributeError", "RuntimeError", "StopIteration",
+		"OSError", "IOError",
+	}},
+	{language: "python", category: "io_methods", symbols: []string{
+		"print", "open", "read", "write", "close", "input",
+	}},
+	{language: "python", category: "collection_methods", symbols: []string{
+		"append", "extend", "insert", "remove", "pop", "clear",
+		"copy", "index", "sort", "reverse", "update", "keys",
+		"values", "items", "get", "setdefault", "fromkeys", "add",
+		"discard", "difference", "union", "intersection", "symmetric_difference", "issubset",
+		"issuperset",
+	}},
+	{language: "python", category: "string_methods", symbols: []string{
+		"join", "split", "splitlines", "strip", "lstrip", "rstrip",
+		"replace", "startswith", "endswith", "upper", "lower", "title",
+		"capitalize", "casefold", "encode", "decode", "find", "index",
+		"count", "format_map", "expandtabs", "center", "ljust", "rjust",
+		"zfill", "isdigit", "isalpha", "isalnum", "isspace", "isupper",
+		"islower", "istitle", "format",
+	}},
+	{language: "python", category: "stdlib_constructors", symbols: []string{
+		"len", "range", "enumerate", "zip", "map", "filter",
+		"isinstance", "issubclass", "hasattr", "getattr", "setattr", "delattr",
+		"callable", "iter", "next", "repr", "hash", "id",
+		"dir", "vars", "locals", "globals", "sorted", "reversed",
+		"any", "all", "sum", "min", "max", "abs",
+		"round", "hex", "oct", "bin", "chr", "ord",
+		"pow", "divmod",
+	}},
+	{language: "python", category: "object_methods", symbols: []string{
+		"super", "classmethod", "staticmethod", "property", "NotImplemented", "Ellipsis",
+	}},
+	{language: "python", category: "framework_helpers", symbols: []string{
+		"HTTPException", "JSONResponse", "Response", "Request", "Depends", "Query",
+		"Path", "Body", "Header", "Cookie", "File", "Form",
+		"status_code", "detail",
+	}},
+	{language: "go", category: "keywords", symbols: []string{
+		"if", "else", "for", "range", "switch", "case",
+		"select", "go", "defer", "return", "break", "continue",
+		"goto", "fallthrough",
+	}},
+	{language: "go", category: "stdlib_constructors", symbols: []string{
+		"make", "new", "len", "cap", "append", "copy",
+		"delete", "close", "panic", "recover", "print", "println",
+		"real", "imag", "complex",
+	}},
+	{language: "go", category: "io_methods", symbols: []string{
+		"Open", "Create", "ReadFile", "WriteFile", "MkdirAll", "Mkdir",
+		"Remove", "RemoveAll", "Rename", "Stat", "Lstat", "IsNotExist",
+		"IsExist", "ReadAll", "WriteString", "Copy", "NewReader", "NewWriter",
+		"ReadString", "Flush", "NewScanner", "Scan", "Text", "Bytes",
+	}},
+	{language: "go", category: "logging", symbols: []string{
+		"Println", "Printf", "Fprintf", "Sprintf", "Errorf", "Sscanf",
+		"Scanf", "Fprintln", "Fprint", "Print", "Sprint", "Sprintln",
+		"Scan", "Fscan", "Fatal", "Fatalf", "Fatalln", "Log",
+		"Logf", "Logln", "Panic", "Panicf", "Panicln", "New",
+		"Error",
+	}},
+	{language: "go", category: "string_methods", symbols: []string{
+		"Contains", "HasPrefix", "HasSuffix", "Join", "Split", "SplitN",
+		"TrimSpace", "Trim", "TrimLeft", "TrimRight", "TrimPrefix", "TrimSuffix",
+		"ToUpper", "ToLower", "Replace", "ReplaceAll", "Index", "LastIndex",
+		"Count", "Repeat", "EqualFold", "Fields", "Map", "NewReplacer",
+		"Title", "ContainsAny", "IndexByte", "IndexRune",
+	}},
+	{language: "go", category: "number_parsing", symbols: []string{
+		"Itoa", "Atoi", "ParseInt", "ParseFloat", "ParseBool", "ParseUint",
+		"FormatInt", "FormatFloat", "FormatBool", "FormatUint", "AppendInt", "AppendFloat",
+	}},
+	{language: "go", category: "datetime_methods", symbols: []string{
+		"Now", "Since", "Until", "Sleep", "After", "Tick",
+		"NewTicker", "NewTimer", "Stop", "Reset", "Parse", "Format",
+		"Date", "Unix", "Add", "Sub",
+	}},
+	{language: "go", category: "math_methods", symbols: []string{
+		"Abs", "Ceil", "Floor", "Round", "Sqrt", "Pow",
+		"Log", "Log2", "Log10", "Mod", "Max", "Min",
+		"Inf", "IsNaN", "IsInf", "Hypot",
+	}},
+	{language: "go", category: "system_thread", symbols: []string{
+		"Background", "TODO", "WithCancel", "WithDeadline", "WithTimeout", "WithValue",
+		"Value", "Done", "Err", "Deadline", "Lock", "Unlock",
+		"RLock", "RUnlock", "Done", "Wait", "Store", "Load",
+		"Swap", "CompareAndSwap",
+	}},
+	{language: "go", category: "io_methods", symbols: []string{
+		"Marshal", "MarshalIndent", "Unmarshal", "NewDecoder", "NewEncoder", "Decode",
+		"Encode", "Token",
+	}},
+	{language: "go", category: "framework_helpers", symbols: []string{
+		"JSON", "String", "HTML", "XML", "File", "Data",
+		"Redirect", "Status", "Header", "Cookie", "SetCookie", "Next",
+		"Abort", "AbortWithStatus", "AbortWithStatusJSON", "ShouldBindJSON", "ShouldBind", "BindJSON",
+		"Bind", "Param", "Query", "DefaultQuery", "PostForm", "DefaultPostForm",
+		"Set", "Get", "MustGet",
+	}},
+}

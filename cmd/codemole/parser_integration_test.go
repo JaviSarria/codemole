@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	database "github.com/JaviSarria/codemole/internal/db"
 	"github.com/JaviSarria/codemole/internal/parser"
 )
 
@@ -111,6 +112,33 @@ func TestCommandPathForwardsDiagnosticsWithoutPrintingParserJSON(t *testing.T) {
 	}
 	if strings.Contains(stdout.String(), `"functions"`) {
 		t.Fatalf("parser JSON leaked to user output: %q", stdout.String())
+	}
+}
+
+func TestApplicationLoadsConfiguredDatabaseSymbolsIntoTraversal(t *testing.T) {
+	root, dbPath := t.TempDir(), filepath.Join(t.TempDir(), "nested", "symbols.db")
+	source := "package sample\nfunc Handle() { CustomSkip() }\nfunc CustomSkip() {}\n"
+	file := filepath.Join(root, "sample.go")
+	if err := os.WriteFile(file, []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	symbolDB, err := database.Init(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := symbolDB.Exec(`INSERT INTO skip_symbols(language_id,category_id,symbol) SELECT l.id,c.id,'CustomSkip' FROM languages l,skip_categories c WHERE l.name='go' AND c.name='keywords'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := symbolDB.Close(); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"--lang", "go", "--funcion", "Handle", "--modulo", "sample", "--path", root, "--db", dbPath}
+	result, err := runApplication(args, fakeParserRuntime("go", `{"functions":[{"file":"sample.go","name":"Handle","line":2,"body_ast":{"kind":"block","body":[]}}]}`, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Graph.Nodes) != 1 || len(result.Graph.Edges) != 0 {
+		t.Fatalf("configured skip symbol did not affect traversal: %+v", result.Graph)
 	}
 }
 
