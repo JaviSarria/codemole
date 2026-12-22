@@ -12,7 +12,7 @@
 2. **Parse** — For Java projects, launches an external Java parser (`java -jar java-parser.jar <source-root>`) as a subprocess. The parser performs AST analysis and writes a structured JSON document to stdout. codemole reads and deserializes this JSON into a unified Intermediate Representation (IR).
 3. **Traverse** — Builds a call graph from the IR and performs a BFS walk starting from the matched handler/function, skipping symbols loaded from an SQLite database (stdlib, framework helpers).
 4. **Generate** — Produces a Mermaid sequence diagram source and Graphviz DOT sources for class/flow/component/dependency diagrams.
-5. **Render** — Uses the built-in pure-Rust SVG renderer for sequence diagrams; calls `dot` (Graphviz) for class/flow diagrams when available, falling back to the built-in renderer otherwise. Also writes self-contained HTML viewers with pan/zoom support.
+5. **Render** — Uses built-in Go SVG renderers; calls `dot` (Graphviz) for class/flow diagrams when available, falling back to built-in rendering otherwise. Also writes self-contained HTML viewers with pan/zoom support.
 
 For Java projects that use interfaces (Spring `@Controller` + implementation class, OpenAPI-generated stubs, Feign clients, etc.), codemole detects that the matched class is an interface, finds the concrete implementation, and builds the call graph from the real business logic. The same resolution is attempted when a function inside an interface is targeted.
 
@@ -32,23 +32,39 @@ For Java projects that use interfaces (Spring `@Controller` + implementation cla
 
 | Dependency | Required for | Minimum version |
 |------------|-------------|-----------------|
-| [Rust](https://rustup.rs/) + Cargo | Building codemole | 1.81 |
+| [Go](https://go.dev/dl/) | Building the CLI and Windows desktop client | 1.26.0 |
 | [Java JDK](https://adoptium.net/) | Analyzing Java projects (`--lang java`) | 17 |
 | [Maven](https://maven.apache.org/) | Building the Java parser jar (one-time) | 3.6 |
 | [Graphviz](https://graphviz.org/) | Class/flow diagram SVG (optional) | any recent |
 
-Java and Maven are only needed if you intend to analyze Java source code. Graphviz is optional (a built-in Rust renderer is used as fallback).
+Java 17+ is needed to analyze Java projects. Maven is needed only when building the Java parser JAR. Python is needed for Python normalization. Graphviz is optional; built-in Go renderers are used as fallback. The desktop client is Windows-only.
 
 ---
 
 ## Installation
 
-See the `scripts/` folder for convenience installers. Typical steps:
+Build and package locally with Go; these workflows use cached Go modules only and do not install toolchains or download dependencies:
 
-1. Clone repository.
-2. (Optional) Build Java parser: `cd parsers/java && mvn package -DskipTests` to produce the fat JAR.
-3. Build the CLI and desktop binaries: `cargo build --release --bins`.
-4. Optional: build the debug helper example: `cargo build --release --example debug_calls`.
+```powershell
+$env:GOPROXY = 'off'
+go test ./...
+go build ./...
+New-Item -ItemType Directory -Force target/release | Out-Null
+go build -o target/release/codemole.exe ./cmd/codemole
+```
+
+For a Windows release pair, use `make package` (requires GNU Make), or run:
+
+```powershell
+$env:GOPROXY = 'off'; $env:GOOS = 'windows'; $env:GOARCH = 'amd64'; $env:CGO_ENABLED = '0'
+go build -o target/release/codemole.exe ./cmd/codemole
+go build -o target/release/codemole-desktop.exe ./cmd/codemole-desktop
+Copy-Item codemole-desktop.exe.manifest target/release/codemole-desktop.exe.manifest
+```
+
+Keep both executables together: the CLI launches its sibling desktop client, and runtime data is resolved relative to the executable. The Common Controls 6 manifest sidecar is required adjacent to `codemole-desktop.exe` for the Windows UI. Launch the CLI with no arguments to open the desktop; explicit arguments stay in CLI mode. In a source checkout without a sibling CLI binary, the desktop fallback runs `go run ./cmd/codemole -- ...`.
+
+`make install` installs the CLI to Go's `GOBIN`; on Windows it also installs the desktop client and manifest sidecar. `scripts/install.ps1` / `scripts/install.sh` install the CLI from cached Go modules. `scripts/install-all.*` is the CLI install helper on other platforms and documents the Windows-only desktop package. These scripts do not download toolchains. Use `make java-parser` to build the separate Java parser when required.
 
 ---
 
@@ -72,10 +88,10 @@ The CLI requires exactly one tracing mode:
 - `--endpoint` to trace an HTTP handler
 - `--funcion` to trace a specific function or method
 
-If you run from Cargo in development, pass CLI arguments after `--`:
+Run the CLI directly during development:
 
 ```bash
-cargo run --bin codemole -- --lang java --endpoint /api/users --path ./my-spring-project
+go run ./cmd/codemole --lang java --endpoint /api/users --path ./my-spring-project
 ```
 
 ### Desktop frontend
@@ -83,15 +99,14 @@ cargo run --bin codemole -- --lang java --endpoint /api/users --path ./my-spring
 When `codemole` is executed without arguments, it tries to launch the companion desktop binary `codemole-desktop` from the same directory.
 
 ```bash
-# Build both binaries
-cargo build --release --bins
-
-# Launch the desktop frontend directly in development
-cargo run --bin codemole-desktop
+# Build both Windows binaries and the manifest sidecar
+make package
 
 # Launch the desktop frontend from the built binary pair
-./target/release/codemole
+./target/release/codemole.exe
 ```
+
+The Go desktop target is Windows-only (`CGO_ENABLED=0`). On Windows, keep `codemole.exe`, `codemole-desktop.exe`, and `codemole-desktop.exe.manifest` in the same directory.
 
 Inside the desktop app you can:
 
@@ -168,111 +183,6 @@ Output is written to `<output>/<slug>/` where `slug` is derived from the endpoin
 
 ## Debugging and troubleshooting
 
-### Debug tool for method call analysis
-
-The `debug_calls` example helps diagnose why a method call is missing from the generated sequence diagram, why a method definition is not being detected, or why call order looks wrong.
-
-Build it once:
-
-```bash
-cargo build --release --example debug_calls
-```
-
-Run it against a Java source file and method name:
-
-```bash
-./target/release/examples/debug_calls.exe <java-file> <method-name>
-```
-
-Example:
-
-```bash
-./target/release/examples/debug_calls.exe src/main/java/com/example/MyService.java crudTicket
-```
-
-On Windows you can also use the helper script:
-
-```powershell
-.\debug.ps1 -JavaFile "C:\path\to\TicketCreationService.java" -MethodName crudTicket
-```
-
-### What the debug tool shows
-
-The output is split into three main sections:
-
-1. **Method Source**
-  Confirms the exact method body that codemole matched. This is the first thing to verify when the wrong method seems to be analyzed.
-2. **Detected Calls**
-  Shows the calls found in source order and whether each one is kept or skipped.
-  - `[KEPT]`: eligible for traversal and diagram generation
-  - `[SKIPPED]`: filtered out by the skip-symbol database or keyword rules
-3. **Final Calls (AFTER filtering)**
-  Shows the calls that should actually appear in the diagram.
-
-Expected output for a method like `crudTicket()` usually looks like this:
-
-```text
---- Final Calls (AFTER filtering) ---
-Kept for traversal:
-  ✓ getMapTicketToXML
-  ✓ insertTicket
-  ✓ modificarTicket
-```
-
-### Typical interpretation
-
-If a method appears in **Final Calls**, codemole has detected it and will attempt to resolve it in the definition index.
-
-If a method appears in **Filtered out**, that is often normal for standard library or framework helpers such as `put`, `get`, `stream`, `collect`, or `filter`.
-
-If the tool reports no useful calls, check whether the method body contains only skipped helpers, comments, or patterns that are not real direct calls.
-
-### Common problems
-
-**Method not found**
-
-Possible causes:
-
-- The definition regex does not match the signature
-- The method is in a different file than expected
-- The method name appears in a log string or comment and the wrong location is being matched
-
-Checks:
-
-- Verify the method has an explicit access modifier such as `public`, `protected`, or `private`
-- Confirm the reported **Method Source** block is the real implementation
-- Re-run the tool against the concrete implementation class if an interface is involved
-
-**Calls missing from Final Calls**
-
-Possible causes:
-
-- The call was filtered by skip-symbols
-- The call is nested inside arguments and is not treated as a direct top-level call
-- The syntax does not match the current extraction patterns
-
-Checks:
-
-- Look for the call in **Detected Calls**
-- If it is marked `[SKIPPED]`, inspect the skip-symbol database
-- If it does not appear at all, verify the source line is a direct call in the matched method body
-
-**Calls detected but still absent from the diagram**
-
-This usually means detection worked but resolution failed later.
-
-Possible causes:
-
-- The target definition is outside the scanned source root
-- The method exists in another package/module that was not indexed
-- The method is defined in an interface or parent type and resolution picked the wrong symbol
-
-Checks:
-
-- Run codemole normally and inspect the `Call graph: X nodes, Y edges` line
-- If `Y` is unexpectedly low, definitions are not being resolved after detection
-- Verify the project root passed via `--path` includes every relevant source file
-
 ### Database management
 
 codemole stores skip-symbols in SQLite so you can tweak traversal behavior without recompiling.
@@ -297,13 +207,8 @@ AND symbol = 'collect';
 If you still need help, capture these three artifacts:
 
 ```powershell
-# 1. Raw debug output for the method
-.\target\release\examples\debug_calls.exe "path\to\TicketCreationService.java" crudTicket
-
-# 2. Normal codemole execution to inspect graph size
-.\target\release\codemole.exe --lang java --endpoint TicketCreationXML --path "C:\path\to\project"
-
-# 3. Generated sequence source
+# Run codemole to inspect graph size and generated sequence source
+target\release\codemole.exe --lang java --endpoint TicketCreationXML --path "C:\path\to\project"
 Get-Content "output\TicketCreationXML\diagrams\sequence.md"
 ```
 
@@ -358,49 +263,23 @@ Each run writes the following files inside the output sub-folder (diagram source
 
 ```
 codemole/
-├── Cargo.toml
+├── go.mod
+├── cmd/
+│   ├── codemole/                 # CLI and sibling desktop launcher
+│   └── codemole-desktop/         # Windows-only desktop client
+├── internal/                     # Go application, parser orchestration, DB and output
+├── codemole-desktop.exe.manifest # Common Controls 6 activation manifest sidecar
 ├── viewer/
 │   ├── viewer.html              # HTML viewer template (embedded at compile time)
 │   └── svg-pan-zoom.min.js      # Pan/zoom library (embedded at compile time)
 ├── parsers/
-│   └── java/
-│       ├── pom.xml              # Maven fat-jar project (JavaParser + Gson)
-│       └── src/main/java/com/codemole/
-│           ├── JavaASTParser.java   # Entry point — two-pass orchestrator
-│           ├── ProgramBuilder.java  # Stateful IR accumulator (Program v1.0)
-│           ├── SpringDetector.java  # Spring MVC annotation detection
-│           └── cfg/
-│               └── CfgBuilder.java  # Per-method CFG construction
-├── scripts/
-│   ├── install.sh / install.ps1         # Dependencies only (Graphviz, Java, Maven, jar)
-│   └── install-all.sh / install-all.ps1 # Full install (above + Rust + codemole binary)
-├── src/
-│   ├── main.rs                  # CLI entry; launches desktop frontend when run without args
-│   ├── bin/
-│   │   └── desktop.rs           # Native desktop frontend built with eframe/egui
-│   ├── ir/
-│   │   └── mod.rs               # Unified IR — Program (JSON contract) + Graph (runtime)
-│   ├── db/
-│   │   └── mod.rs               # SQLite skip-symbols DB
-│   ├── finder/
-│   │   ├── mod.rs               # EntryPoint type + factory + find_function dispatcher
-│   │   ├── spring.rs            # Java/Spring finder (+ find_function)
-│   │   ├── fastapi.rs           # Python/FastAPI finder (+ find_function)
-│   │   └── gin.rs               # Go/Gin finder (+ find_function)
-│   ├── parser/
-│   │   ├── mod.rs               # Parser module exports
-│   │   ├── java_ir.rs           # Thin bridge: launch jar → deserialize JSON → Graph
-│   │   └── language.rs          # LanguageAnalyzer trait + Python/Go impls
-│   ├── diagram/
-│   │   ├── mod.rs
-│   │   ├── sequence.rs          # Mermaid sequence diagram source builder
-│   │   └── classflow.rs         # Graphviz DOT class diagram / call-flow
-│   └── output/
-│       ├── mod.rs               # File writer + external renderer calls
-│       └── svg.rs               # Native fallback SVG renderer
-├── debug.ps1                    # PowerShell helper for debug_calls
-├── examples/
-│   └── debug_calls.rs           # Debug helper to inspect detected calls for a Java method
+│   ├── java/
+│   │   ├── pom.xml               # Maven-built Java parser
+│   │   └── src/main/java/        # Java AST/CFG parser implementation
+│   ├── python/                   # Python normalizer
+│   └── go/                       # Go normalizer
+├── scripts/                     # Offline/local prerequisite checks and install helpers
+├── Makefile                     # Go build/package/test and language-local parser targets
 └── README.md
 ```
 
