@@ -115,3 +115,18 @@ At the RUST-GO-3 checkpoint, only RUST-GO-3 was complete. RUST-GO-4 was subseque
 ## RUST-GO-4 Checkpoint
 
 RUST-GO-4 is complete. Stop and wait for the user checkpoint; do not start RUST-GO-5 or later. Rust runtime parity remains unavailable because Cargo cannot be run here.
+
+## RUST-GO-5 Progress and verification
+
+- Implemented an initial Go output pipeline in `internal/output`: sequence PlantUML/Mermaid source, class-flow/component/dependency DOT, dependency metrics, native SVG fallback, self-contained SVG viewer HTML, and output directory creation. `cmd/codemole` now invokes it after parser dispatch and graph construction and reports the written sequence SVG.
+- Java sequence enrichment reads only `analysis.Graph.Parser.Java` typed functions/types/calls/CFG and uses CFG branch expressions; it does not invoke Rust or modify Java parser sources.
+- **Strict TDD evidence:** new output tests first ran RED (`go test ./internal/output`) because `WriteDiagrams`/`Options` did not exist. After implementation, tests exposed a missing `sequence.svg` write and an incorrect test expectation for the diagrams subdirectory; both were corrected and focused output tests passed. Scenarios cover expected artifact paths/content, Java structured branch enrichment, and missing/failing Graphviz fallback.
+- **Checks:** `go test ./...` PASS; `go build ./...` PASS; `go vet ./...` PASS; `git diff --check` PASS.
+- **Acceptance remains INCOMPLETE; RUST-GO-5 is deliberately unchecked.** Current renderer is a compact Go fallback, not a faithful port of Rust's full diagram layouts/metrics/viewer interactions. Dependency metrics are provisional (cycle counts are not calculated), sequence handling is source-derived and does not fully model Java CFG branches/call nesting, Graphviz success was not proven with a fake successful executable, and no captured Rust artifact golden baseline can be run on this host. Therefore links/branch/order/non-Java parity and Graphviz success-path behavioral parity are not claimed. No Rust/Cargo parity was attempted or required.
+- No Java/Python/Go parser implementation, SQLite behavior, UI, packaging, or Rust sources were modified. No RUST-GO-6 or later task was started.
+- **Rollback boundary:** remove `internal/output/` and revert the output wiring/result/reporting changes in `cmd/codemole/main.go` to restore the prior Go CLI behavior without affecting parser, DB, or analysis work.
+- **Work-unit commit:** `efc50c25ce68392f1c14fd83f49a4b809d150063` (`feat(output): add Go diagram artifact pipeline`). This commit is the rollback boundary described above; revert it to remove this partial output implementation.
+
+## RUST-GO-5 Checkpoint
+
+RUST-GO-5 implementation work is incomplete against its declared acceptance and remains unchecked. Stop here for the user's checkpoint; do not begin RUST-GO-6. Cargo is unavailable; Go tests/build/vet are the behavioral evidence for this partial pipeline only.
