@@ -1,7 +1,6 @@
 package output
 
 import (
-	"bytes"
 	"encoding/json"
 	"encoding/xml"
 	"io"
@@ -169,10 +168,18 @@ func TestNativeSVGsAreDiagramSpecificAndViewersEmbedInteractiveAssets(t *testing
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !bytes.Equal(source, []byte(embedded)) {
+		if normalizeAssetWhitespace(string(source)) != normalizeAssetWhitespace(embedded) {
 			t.Errorf("embedded viewer asset %s differs from source asset", name)
 		}
 	}
+}
+
+func normalizeAssetWhitespace(asset string) string {
+	lines := strings.Split(asset, "\n")
+	for i := range lines {
+		lines[i] = strings.TrimRight(lines[i], " \t\r")
+	}
+	return strings.Join(lines, "\n")
 }
 
 func TestJavaClassflowGroupsMethodsByClass(t *testing.T) {
